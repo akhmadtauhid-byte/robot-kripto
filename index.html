@@ -128,6 +128,7 @@ body.ro #appView > *:not(#userBar):not(#ringkasCard) { display: none !important;
     <h3>Kondisi pasar</h3>
     <div id="pasarOut"></div>
     <div class="note" id="updOut" style="margin-top:6px"></div>
+    <div class="note" style="margin-top:2px"><span id="liveChip" class="chip" hidden></span></div>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="autoRef"> Segarkan data otomatis tiap 5 menit selama halaman terbuka</label>
     <div class="row" data-izin="pengaturan" style="margin-top:10px;align-items:flex-end">
       <label>Samakan dengan harga Ajaib: koin <select id="kalKode"></select></label>
@@ -1171,6 +1172,51 @@ const ENG = (function () {
   return {W, DAY, clamp, fx, fi, pct, qtyDec, expand, split, sma, ema, rsi, atr, analyze, scoreAt, verdict, view, pasar, potensi, kandidat, plan, backtest, rapor, view4, expand4, ajaib, gerak15, ulasNaik, rencanaPosisi, kf, radar, setupsAt, setupAktifCepat, SETUP_NAMA, risikoKoin, relatif, buktiSetup, nilaiSinyal, statSinyal, wilson, korelasi, risikoPortofolio, kelolaPosisi, rekomendasiBeli};
 })();
 
+/* Harga realtime dari aliran WebSocket publik Binance (hanya untuk tampilan; penilaian tetap memakai data server).
+   Status: 'mati' | 'menyambung' | 'live' | 'tidak tersedia'. Gagal 4x beruntun -> berhenti dan tampilan memakai data server. */
+const LIVE = {
+  ws: null, kode: [], gagal: 0, buf: {}, timer: 0, st: 'mati', stop: true, cb: null, onStatus: null, last: {},
+  mulai(kode, cb) {
+    this.cb = cb; this.stop = false; this.gagal = 0;
+    this.kode = [...new Set(kode)].filter(k => /^[A-Z0-9]{2,10}$/.test(k)).slice(0, 100);
+    this._buka();
+  },
+  _status(s) { if (this.st !== s) { this.st = s; if (this.onStatus) this.onStatus(s); } },
+  _buka() {
+    if (this.stop || !this.kode.length || typeof WebSocket === 'undefined') { this._status('mati'); return; }
+    this._tutup();
+    const url = 'wss://data-stream.binance.vision/stream?streams=' + this.kode.map(k => k.toLowerCase() + 'usdt@miniTicker').join('/');
+    let ws, dapat = false;
+    try { ws = new WebSocket(url); } catch (e) { this._gagalKoneksi(); return; }
+    this.ws = ws; this._status('menyambung');
+    const tmo = setTimeout(() => { if (!dapat) { try { ws.close(); } catch (e) {} } }, 10000);
+    ws.onmessage = ev => {
+      try {
+        const d = JSON.parse(ev.data).data;
+        if (d && typeof d.s === 'string' && +d.c > 0) {
+          if (!dapat) { dapat = true; this.gagal = 0; this._status('live'); }
+          const k = d.s.replace(/USDT$/, ''); this.last[k] = this.buf[k] = {p: +d.c, o: +d.o}; this._jadwal();
+        }
+      } catch (e) {}
+    };
+    ws.onclose = () => { clearTimeout(tmo); if (this.ws === ws) { this.ws = null; if (!this.stop) this._gagalKoneksi(); } };
+    ws.onerror = () => {};
+  },
+  _gagalKoneksi() {
+    this.gagal++;
+    if (this.gagal >= 4) { this._status('tidak tersedia'); return; }
+    this._status('menyambung'); setTimeout(() => { if (!this.stop && !this.ws) this._buka(); }, window.__liveCepat ? 20 : Math.min(30000, 2000 * this.gagal * this.gagal));
+  },
+  _jadwal() { if (this.timer) return; this.timer = setTimeout(() => { this.timer = 0; const b = this.buf; this.buf = {}; if (this.cb) this.cb(b); }, 1000); },
+  _tutup() { if (this.ws) { const w = this.ws; this.ws = null; try { w.onclose = null; w.close(); } catch (e) {} } },
+  henti() { this.stop = true; this._tutup(); this._status('mati'); }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) LIVE._tutup();
+  else if (!LIVE.stop && LIVE.kode.length && LIVE.st !== 'tidak tersedia') { LIVE.gagal = 0; LIVE._buka(); }
+});
+const liveTeks = s => ({live: '● Live', menyambung: 'Menyambung…', 'tidak tersedia': 'Realtime tidak tersedia, data dari server', mati: ''}[s] || '');
+
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1363,6 +1409,17 @@ function meter(v) {
   const w = Math.min(Math.abs(v), 100) / 2, left = v >= 0 ? 50 : 50 - w;
   return `<span class="meter"><i style="left:${left}%;width:${w}%;background:var(--${v >= 0 ? 'good' : 'bad'})"></i></span>`;
 }
+function terapkanLive() {
+  document.querySelectorAll('[data-lp]').forEach(e => { const l = LIVE.last[e.dataset.lp]; if (!l) return; if (e.dataset.u === 'rp') { if (S.kurs) e.textContent = rp(l.p * S.kurs); } else e.textContent = fx(l.p); });
+  document.querySelectorAll('[data-lc]').forEach(e => { const l = LIVE.last[e.dataset.lc]; if (!l || !(l.o > 0)) return; const c = l.p / l.o - 1; e.textContent = pct(c); e.classList.toggle('good', c >= 0); e.classList.toggle('bad', c < 0); });
+}
+function liveSegarkan() {
+  const k = new Set(Object.keys(S.views || {}).filter(x => S.views[x] && S.views[x].wl)); ((S.scan && S.scan.baris) || []).forEach(r => k.add(r.k));
+  const daftar = [...k].filter(x => /^[A-Z0-9]{2,10}$/.test(x)).sort(), kunci = daftar.join(',');
+  if (kunci !== LIVE._kunci) { LIVE._kunci = kunci; if (daftar.length) LIVE.mulai(daftar, terapkanLive); else LIVE.henti(); }
+  setTimeout(terapkanLive, 0);
+}
+LIVE.onStatus = st => { const c = $('#liveChip'); if (!c) return; c.hidden = !liveTeks(st); c.textContent = liveTeks(st); c.className = 'chip' + (st === 'live' ? '' : ' warn'); };
 function renderWatch() {
   const ks = urutan(), tbl = $('#wl'); $('#wlCard').hidden = !ks.length && !S.data.gagal.length;
   const cfg = cfgMesin(), mil = dimiliki(), jr = bisa('jurnal'), nCol = jr ? 12 : 10;
@@ -1373,15 +1430,15 @@ function renderWatch() {
     const v = S.views[k], kd = ENG.kandidat(v, cfg, S.ps), r = ringkasKoin(k, mil[k], v, kd);
     if (r.ada) { tM += r.modal; tN += r.nilai; }
     const aksi = (jr ? `<button class="seg primary" data-beli="${k}" title="Catat pembelian ${k}">+ Beli</button> ` : '') + (!r.ada && bisa('watchlist') ? `<button class="seg danger" data-del="${k}" title="Hapus dari watchlist">Hapus</button>` : '');
-    h += `<tr data-k="${k}" tabindex="0" class="${k === S.sel ? 'sel' : ''}"><td><b>${k}</b></td><td class="num"><b>${S.kurs ? rp(v.price * S.kurs) : '–'}</b></td>
-      <td class="num ${v.chg24 >= 0 ? 'good' : 'bad'}">${pct(v.chg24)}</td><td class="num ${v.chg7 >= 0 ? 'good' : 'bad'}">${pct(v.chg7)}</td>
+    h += `<tr data-k="${k}" tabindex="0" class="${k === S.sel ? 'sel' : ''}"><td><b>${k}</b></td><td class="num"><b data-lp="${k}" data-u="rp">${S.kurs ? rp(v.price * S.kurs) : '–'}</b></td>
+      <td class="num ${v.chg24 >= 0 ? 'good' : 'bad'}" data-lc="${k}">${pct(v.chg24)}</td><td class="num ${v.chg7 >= 0 ? 'good' : 'bad'}">${pct(v.chg7)}</td>
       <td>${meter(v.score)}${v.score.toFixed(0)}</td><td><span class="badge ${v.vd.cls}">${v.vd.ic} ${v.vd.t}</span></td><td>${(p4 => p4 && p4.ok ? `<span class="badge ${p4.cls}" title="${esc(p4.ket)}">${p4.sinyal}</span>` : '<span class="note">–</span>')(pendek(k))}</td>` +
       (jr ? (r.ada ? `<td class="num">${fi(r.modal)}</td><td class="num">${fi(r.nilai)}</td><td class="num ${r.laba >= 0 ? 'good' : 'bad'}"><b>${rpTanda(r.laba)}</b><div class="note ${r.laba >= 0 ? 'good' : 'bad'}">${pct(r.pc)}</div></td>` : '<td class="num note">–</td><td class="num note">–</td><td class="num note">–</td>') : '') +
       `<td title="${esc(r.alasan)}"><span class="badge ${r.cls}">${r.aksi}</span></td><td>${aksi}</td></tr>`;
   });
   if (jr && tM > 0) h += `<tr><td colspan="7"><b>Total semua posisi</b></td><td class="num"><b>${fi(tM)}</b></td><td class="num"><b>${fi(tN)}</b></td><td class="num ${tN - tM >= 0 ? 'good' : 'bad'}"><b>${rpTanda(tN - tM)}</b><div class="note">${pct(tN / tM - 1)}</div></td><td colspan="2"></td></tr>`;
   S.data.gagal.forEach(k => { h += `<tr><td><b>${esc(k)}</b></td><td colspan="${nCol - 1}" class="bad">Data gagal diambil atau kurang dari 40 hari.</td></tr>`; });
-  tbl.innerHTML = h;
+  tbl.innerHTML = h; liveSegarkan();
 }
 function rekomendasiHtml(k, v, p4) {
   const cfg = cfgMesin(), open = S.jr.filter(r => r.status === 'OPEN');
@@ -1570,7 +1627,7 @@ function renderScan() {
   <table><tr><th>Koin</th><th class="num">Harga (USDT)</th><th class="num">24j</th><th class="num">7h</th><th title="Penilaian teknikal harian saja">Skor teknikal</th><th title="Putusan akhir menurut aturan Ringkasan: likuiditas, risiko koin, pasar BTC, dan syarat lain">Putusan akhir</th><th>Potensi</th><th class="num">Vol ×</th><th>Kandidat?</th><th>Gerak 30h</th><th>Setup</th><th>Risiko</th><th class="num" title="Nilai transaksi 24 jam di Indodax (pembanding likuiditas lokal; bukan volume Ajaib)">Vol Indodax</th><th>Alasan potensi</th><th></th></tr>`;
   rows.forEach(r => {
     const ada = S.views[r.k] && S.views[r.k].wl;
-    h += `<tr><td><b>${esc(r.k)}</b>${r.src && r.src !== 'Binance' ? ' <span class="chip" title="Data harga dari ' + esc(r.src) + ' (tidak ada di Binance)">' + esc(r.src) + '</span>' : ''}${r.baru ? (r.aj ? ' <span class="chip" title="Di luar daftar tetap; sedang naik dan ada di daftar Ajaib robot.">naik · Ajaib</span>' : ' <span class="chip" title="Di luar daftar tetap; terdeteksi sedang naik di bursa global. Belum ada di daftar Ajaib robot, cek dulu apakah tersedia di Ajaib.">naik · cek Ajaib</span>') : ''}</td><td class="num">${fx(r.price)}</td><td class="num ${r.chg24 >= 0 ? 'good' : 'bad'}">${pct(r.chg24)}</td><td class="num ${r.chg7 >= 0 ? 'good' : 'bad'}">${pct(r.chg7)}</td>
+    h += `<tr><td><b>${esc(r.k)}</b>${r.src && r.src !== 'Binance' ? ' <span class="chip" title="Data harga dari ' + esc(r.src) + ' (tidak ada di Binance)">' + esc(r.src) + '</span>' : ''}${r.baru ? (r.aj ? ' <span class="chip" title="Di luar daftar tetap; sedang naik dan ada di daftar Ajaib robot.">naik · Ajaib</span>' : ' <span class="chip" title="Di luar daftar tetap; terdeteksi sedang naik di bursa global. Belum ada di daftar Ajaib robot, cek dulu apakah tersedia di Ajaib.">naik · cek Ajaib</span>') : ''}</td><td class="num" data-lp="${esc(r.k)}" data-u="usdt">${fx(r.price)}</td><td class="num ${r.chg24 >= 0 ? 'good' : 'bad'}" data-lc="${esc(r.k)}">${pct(r.chg24)}</td><td class="num ${r.chg7 >= 0 ? 'good' : 'bad'}">${pct(r.chg7)}</td>
       <td>${r.score.toFixed(0)} <span class="note">${esc(r.vd)}</span></td><td class="${r.pa === 'LAYAK' ? 'good' : r.pa === 'HINDARI' ? 'bad' : 'warn'}">${r.pa ? '<b>' + esc(r.pa) + '</b>' + (r.pa !== 'LAYAK' && r.pn ? ' <span class="note">tinggal ' + r.pn + ' syarat</span>' : '') : '<span class="note">–</span>'}</td><td class="${r.pts >= 65 ? 'good' : r.pts >= 45 ? 'warn' : ''}"><b>${r.pts}</b> ${esc(r.lbl)}</td>
       <td class="num">${r.vr == null ? '–' : r.vr.toFixed(1).replace('.', ',')}</td><td title="${esc((r.alasan || []).join('; '))}" class="${r.kand ? 'good' : 'warn'}">${r.kand ? 'Ya' : 'Belum'}</td>
       <td><canvas class="sk" data-sp="${esc(r.k)}"></canvas></td>
@@ -1579,7 +1636,7 @@ function renderScan() {
       <td style="white-space:normal;min-width:200px">${r.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</td>
       <td>${ada ? '<span class="note">dipantau</span>' : bisa('watchlist') ? `<button class="seg" data-add="${esc(r.k)}">Pantau</button>` : ''}</td></tr>`;
   });
-  el.innerHTML = h + '</table>'; renderPulse(); animMulai();
+  el.innerHTML = h + '</table>'; renderPulse(); animMulai(); liveSegarkan();
 }
 
 

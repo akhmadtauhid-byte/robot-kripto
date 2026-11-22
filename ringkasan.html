@@ -70,7 +70,7 @@ button{font:inherit;cursor:pointer}
 .liveflag{margin:6px 0 0;font-size:12.5px;font-weight:600}.liveflag.warn{color:#e8c25a}.liveflag.bad{color:#ff7b7b}
 .hp.kedip{animation:kdp .6s ease}@keyframes kdp{from{background:#d4af3733}to{background:transparent}}
 .gt{margin:10px 0 2px}.gtb{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.gtb .seg{border:1px solid var(--line);background:transparent;color:var(--ink2);border-radius:999px;padding:4px 11px;font-size:12px;text-decoration:none;cursor:pointer}.gtb .seg.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1405;border-color:var(--gold);font-weight:700}
-.gtc{width:100%;height:260px;display:block;touch-action:pan-y;border:1px solid var(--line);border-radius:10px;background:#0d0b07}.gtt{min-height:18px;margin-top:4px;font-size:12px}
+.tvp{margin-top:10px}.tvb{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.tvb .seg{border:1px solid var(--line);background:transparent;color:var(--ink2);border-radius:999px;padding:4px 11px;font-size:12px;text-decoration:none}.tvb .seg.on{background:var(--gold,#e6c25a);color:#1a1405;border-color:transparent}.tvw{height:440px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0d0b07;position:relative}.tvm{font-size:12px;color:var(--ink2);padding:8px}.gtc{width:100%;height:260px;display:block;touch-action:pan-y;border:1px solid var(--line);border-radius:10px;background:#0d0b07}.gtt{min-height:18px;margin-top:4px;font-size:12px}
 .kosong{color:var(--muted);text-align:center;padding:22px 0;font-size:14px}
 .wa{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;background:#25d366;color:#052e16;font-weight:700;font-size:15px;border:0;width:100%}
 .note{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.25);color:var(--gold2);font-size:12.5px;line-height:1.45}
@@ -273,6 +273,43 @@ document.addEventListener('visibilitychange', () => {
 });
 const liveTeks = s => ({live: '● Live', menyambung: 'Menyambung…', 'tidak tersedia': 'Realtime tidak tersedia, data dari server', mati: ''}[s] || '');
 
+/* TV: grafik TradingView asli (widget resmi gratis) yang dimuat hanya saat tombol ditekan. Tidak menerima garis stop/target dari robot. */
+const TV = (function () {
+  const SRC = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  const bersih = k => String(k || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12);
+  const simbol = (k, s) => s === 'indodax' ? 'INDODAX:' + bersih(k) + 'IDR' : 'BINANCE:' + bersih(k) + 'USDT';
+  const tautan = (k, s) => 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(simbol(k, s));
+  // HTML: pilihan sumber + kotak grafik. Sumber: 'binance' (USDT) atau 'indodax' (Rp). interval: 'D' atau '240'.
+  function panel(k, s, interval) {
+    s = s === 'indodax' ? 'indodax' : 'binance';
+    return '<div class="tvp"><div class="tvb"><button type="button" class="seg' + (s === 'binance' ? ' on' : '') + '" data-tvs="binance">Binance (USDT)</button><button type="button" class="seg' + (s === 'indodax' ? ' on' : '') + '" data-tvs="indodax">Indodax (Rp)</button><a class="seg" target="_blank" rel="noopener" href="' + tautan(k, s) + '">Buka di TradingView ↗</a></div>' +
+      '<div class="tvw" data-k="' + bersih(k) + '" data-s="' + s + '" data-i="' + (interval === '240' ? '240' : 'D') + '"><div class="tvm">Memuat grafik TradingView…</div></div>' +
+      '<div class="note">Grafik TradingView asli: indikator, alat gambar, dan pilihan waktu ada di bilah atasnya. Harga bursa global (' + (s === 'indodax' ? 'Indodax' : 'Binance') + '), bukan harga di Ajaib. Bila grafik kosong, coba sumber lain; tidak semua koin ada di kedua bursa. Garis stop/target robot hanya ada di grafik candle di atasnya.</div></div>';
+  }
+  function pesan(el, teks) {
+    const w = el.querySelector('.tvm') || el.appendChild(Object.assign(document.createElement('div'), {className: 'tvm'}));
+    w.textContent = teks + ' '; const a = document.createElement('a'); a.href = tautan(el.dataset.k, el.dataset.s); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Buka di TradingView ↗'; w.appendChild(a);
+  }
+  function pasang(el) {
+    if (!el || !el.dataset) return;
+    const kunci = el.dataset.k + '|' + el.dataset.s + '|' + el.dataset.i + '|' + (document.documentElement.dataset.theme || '');
+    if (el.dataset.siap === kunci) return; el.dataset.siap = kunci;
+    el.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div><div class="tvm">Memuat grafik TradingView…</div>';
+    const w = el.firstChild, sc = document.createElement('script'), gelap = document.documentElement.dataset.theme !== 'light';
+    sc.type = 'text/javascript'; sc.async = true; sc.src = SRC;
+    sc.textContent = JSON.stringify({autosize: true, symbol: simbol(el.dataset.k, el.dataset.s), interval: el.dataset.i, timezone: 'Asia/Jakarta', theme: gelap ? 'dark' : 'light', style: '1', locale: 'id', backgroundColor: gelap ? '#0d0b07' : '#ffffff', allow_symbol_change: false, hide_volume: false, support_host: 'https://www.tradingview.com'});
+    sc.onerror = () => pesan(el, 'Skrip TradingView tidak bisa dimuat (jaringan atau pemblokir iklan).');
+    w.appendChild(sc);
+    let n = 0; const cek = setInterval(() => {
+      n++; if (!el.isConnected) { clearInterval(cek); return; }
+      if (el.querySelector('iframe')) { clearInterval(cek); const m = el.querySelector(':scope > .tvm'); if (m) m.remove(); }
+      else if (n >= 10) { clearInterval(cek); pesan(el, 'Grafik TradingView belum muncul.'); }
+    }, 1000);
+  }
+  function pasangSemua(root) { (root || document).querySelectorAll('.tvw').forEach(pasang); }
+  return {simbol, tautan, panel, pasang, pasangSemua};
+})();
+
 const API_URL = "https://script.google.com/macros/s/AKfycbykc3pPZ89jDdaQBw5lz5hyOT9YLDr0JZI4exyFkxuPwOPs4YK-nuzg36CvT23Uy2pt/exec";
 const WA = '628811466979'; // nomor WhatsApp admin (format 62...)
 const KUNCI = 'ringkasan_kripto_token';
@@ -373,11 +410,11 @@ function spark(b) {
   return `<div class="spk" data-sp="${esc(b.k)}"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Grafik harga 30 hari ${esc(b.k)}, ${naik ? 'naik' : 'turun'}">${garis}<polyline points="${pts}" fill="none" stroke="${warna}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${X(sp.length - 1).toFixed(1)}" cy="${Y(sp[sp.length - 1]).toFixed(1)}" r="3" fill="${warna}"/></svg><div class="tipx"></div>
     <div class="lg"><span>30 hari: ${pct(sp[sp.length - 1] / sp[0] - 1)}</span>${r ? '<span style="color:#d4af37">- - batas kejar</span><span style="color:#ff7b7b">- - stop</span><span style="color:#5fd18a">- - target 1</span>' : ''}</div></div>`;
 }
-let gt = {k: null, tf: '1d'}; const gtCache = {};
+let gt = {k: null, tf: '1d', tv: false, tvs: 'binance'}; const gtCache = {};
 const gtSma = (c, n) => c.map((_, i) => i < n - 1 ? null : c.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
 function gtBlok(b) {
   if (gt.k !== b.k) return '';
-  return `<div class="gt"><div class="gtb"><button class="seg${gt.tf === '1d' ? ' on' : ''}" data-tf="1d">Harian</button><button class="seg${gt.tf === '4h' ? ' on' : ''}" data-tf="4h">4 jam</button><a class="seg" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=BINANCE%3A${esc(b.k)}USDT">TradingView ↗</a></div><canvas class="gtc" data-k="${esc(b.k)}"></canvas><div class="gtt note">Memuat grafik…</div><div class="note">Candle bursa global (USDT) dikonversi ke Rupiah dengan kurs saat ini. Garis emas = SMA20, biru = SMA50. Sentuh grafik untuk melihat harga.</div></div>`;
+  return `<div class="gt"><div class="gtb"><button class="seg${gt.tf === '1d' ? ' on' : ''}" data-tf="1d">Harian</button><button class="seg${gt.tf === '4h' ? ' on' : ''}" data-tf="4h">4 jam</button><button class="seg${gt.tv ? ' on' : ''}" data-tv="1">${gt.tv ? 'Tutup TradingView' : 'TradingView (grafik penuh)'}</button></div><canvas class="gtc" data-k="${esc(b.k)}"></canvas><div class="gtt note">Memuat grafik…</div><div class="note">Candle bursa global (USDT) dikonversi ke Rupiah dengan kurs saat ini. Garis emas = SMA20, biru = SMA50. Sentuh grafik untuk melihat harga.</div>${gt.tv ? TV.panel(b.k, gt.tvs, gt.tf === '4h' ? '240' : 'D') : ''}</div>`;
 }
 async function gtMuat() {
   if (!gt.k) return;
@@ -494,13 +531,13 @@ function render() {
   $('#tabInfo').textContent = info[tab];
   const a = g[tab].filter(saring);
   $('#daftar').innerHTML = a.length ? a.map(kartu).join('') : `<div class="kosong">${tab === 'beli' ? 'Saat ini tidak ada koin yang memenuhi semua syarat beli. Menunggu juga keputusan yang sah.' : 'Kosong.'}</div>`;
-  extras(r); setTimeout(terapkanLive, 0);
+  extras(r); setTimeout(terapkanLive, 0); TV.pasangSemua($('#daftar'));
   $('#stamp').textContent = 'Diperbarui ' + (r.upd ? new Date(r.upd).toLocaleString('id-ID') : '–') + '. Data tersimpan sementara ±15 menit.';
   harga = r.harga || harga; if (r.infoBayar != null) infoBayar = r.infoBayar; gambarHarga();
 }
 $('#daftar').addEventListener('click', e => {
-  const tb = e.target.closest('[data-gt]'), tf = e.target.closest('[data-tf]'); if (!tb && !tf) return;
-  if (tb) { gt.k = gt.k === tb.dataset.gt ? null : tb.dataset.gt; } else gt.tf = tf.dataset.tf;
+  const tb = e.target.closest('[data-gt]'), tf = e.target.closest('[data-tf]'), tv = e.target.closest('[data-tv]'), ts = e.target.closest('[data-tvs]'); if (!tb && !tf && !tv && !ts) return;
+  if (tb) { gt.k = gt.k === tb.dataset.gt ? null : tb.dataset.gt; } else if (tv) gt.tv = !gt.tv; else if (ts) gt.tvs = ts.dataset.tvs; else gt.tf = tf.dataset.tf;
   render(); gtMuat();
 });
 $('#daftar').addEventListener('pointermove', e => { const cv = e.target.closest('.gtc'); if (cv) { gtPos = e.clientX - cv.getBoundingClientRect().left; gtGambar(gtPos); } });

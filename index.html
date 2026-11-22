@@ -39,6 +39,7 @@ button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--s1);border-color:var(--s1);color:#fff}
 button.danger{border-color:var(--bad);color:var(--bad)}
 button.seg{padding:5px 10px;font-size:13px}
+.tvp{margin-top:10px}.tvb{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.tvb .seg,.tvb a.seg{padding:5px 10px;font-size:13px;text-decoration:none}.tvw{height:460px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);position:relative}.tvm{font-size:12px;color:var(--ink2);padding:8px}
 button.seg[aria-pressed=true]{background:var(--s1);color:#fff;border-color:var(--s1)}
 button:focus-visible,input:focus-visible,select:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
 .themebtn{position:absolute;right:14px;top:14px;padding:5px 10px;font-size:13px}
@@ -1217,12 +1218,49 @@ document.addEventListener('visibilitychange', () => {
 });
 const liveTeks = s => ({live: '● Live', menyambung: 'Menyambung…', 'tidak tersedia': 'Realtime tidak tersedia, data dari server', mati: ''}[s] || '');
 
+/* TV: grafik TradingView asli (widget resmi gratis) yang dimuat hanya saat tombol ditekan. Tidak menerima garis stop/target dari robot. */
+const TV = (function () {
+  const SRC = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  const bersih = k => String(k || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12);
+  const simbol = (k, s) => s === 'indodax' ? 'INDODAX:' + bersih(k) + 'IDR' : 'BINANCE:' + bersih(k) + 'USDT';
+  const tautan = (k, s) => 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(simbol(k, s));
+  // HTML: pilihan sumber + kotak grafik. Sumber: 'binance' (USDT) atau 'indodax' (Rp). interval: 'D' atau '240'.
+  function panel(k, s, interval) {
+    s = s === 'indodax' ? 'indodax' : 'binance';
+    return '<div class="tvp"><div class="tvb"><button type="button" class="seg' + (s === 'binance' ? ' on' : '') + '" data-tvs="binance">Binance (USDT)</button><button type="button" class="seg' + (s === 'indodax' ? ' on' : '') + '" data-tvs="indodax">Indodax (Rp)</button><a class="seg" target="_blank" rel="noopener" href="' + tautan(k, s) + '">Buka di TradingView ↗</a></div>' +
+      '<div class="tvw" data-k="' + bersih(k) + '" data-s="' + s + '" data-i="' + (interval === '240' ? '240' : 'D') + '"><div class="tvm">Memuat grafik TradingView…</div></div>' +
+      '<div class="note">Grafik TradingView asli: indikator, alat gambar, dan pilihan waktu ada di bilah atasnya. Harga bursa global (' + (s === 'indodax' ? 'Indodax' : 'Binance') + '), bukan harga di Ajaib. Bila grafik kosong, coba sumber lain; tidak semua koin ada di kedua bursa. Garis stop/target robot hanya ada di grafik candle di atasnya.</div></div>';
+  }
+  function pesan(el, teks) {
+    const w = el.querySelector('.tvm') || el.appendChild(Object.assign(document.createElement('div'), {className: 'tvm'}));
+    w.textContent = teks + ' '; const a = document.createElement('a'); a.href = tautan(el.dataset.k, el.dataset.s); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Buka di TradingView ↗'; w.appendChild(a);
+  }
+  function pasang(el) {
+    if (!el || !el.dataset) return;
+    const kunci = el.dataset.k + '|' + el.dataset.s + '|' + el.dataset.i + '|' + (document.documentElement.dataset.theme || '');
+    if (el.dataset.siap === kunci) return; el.dataset.siap = kunci;
+    el.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div><div class="tvm">Memuat grafik TradingView…</div>';
+    const w = el.firstChild, sc = document.createElement('script'), gelap = document.documentElement.dataset.theme !== 'light';
+    sc.type = 'text/javascript'; sc.async = true; sc.src = SRC;
+    sc.textContent = JSON.stringify({autosize: true, symbol: simbol(el.dataset.k, el.dataset.s), interval: el.dataset.i, timezone: 'Asia/Jakarta', theme: gelap ? 'dark' : 'light', style: '1', locale: 'id', backgroundColor: gelap ? '#0d0b07' : '#ffffff', allow_symbol_change: false, hide_volume: false, support_host: 'https://www.tradingview.com'});
+    sc.onerror = () => pesan(el, 'Skrip TradingView tidak bisa dimuat (jaringan atau pemblokir iklan).');
+    w.appendChild(sc);
+    let n = 0; const cek = setInterval(() => {
+      n++; if (!el.isConnected) { clearInterval(cek); return; }
+      if (el.querySelector('iframe')) { clearInterval(cek); const m = el.querySelector(':scope > .tvm'); if (m) m.remove(); }
+      else if (n >= 10) { clearInterval(cek); pesan(el, 'Grafik TradingView belum muncul.'); }
+    }, 1000);
+  }
+  function pasangSemua(root) { (root || document).querySelectorAll('.tvw').forEach(pasang); }
+  return {simbol, tautan, panel, pasang, pasangSemua};
+})();
+
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const {fx, fi, pct} = ENG;
-const S = {data: null, views: {}, ps: null, sel: null, range: 120, sma200: false, cfg: {}, jr: [], kurs: 0, kursRef: 0, prem: {}, scan: null, tok: '', user: null, mode: 'login', adm: null};
+const S = {data: null, views: {}, ps: null, sel: null, range: 120, sma200: false, cfg: {}, jr: [], kurs: 0, kursRef: 0, prem: {}, scan: null, tok: '', user: null, mode: 'login', adm: null, tv: false, tvs: 'binance'};
 const IZIN_NAMA = {watchlist: 'Kelola watchlist', pindai: 'Pemindai', jurnal: 'Jurnal & posisi', pengaturan: 'Pengaturan', notif: 'Notifikasi Telegram', admin: 'Admin', ringkasan: 'Ringkasan simpulan'};
 const rp = x => x == null || isNaN(x) ? '–' : (Math.abs(x) >= 1000 ? fi(x) : fx(x));
 const rpTanda = x => (x >= 0 ? '+' : '-') + 'Rp ' + rp(Math.abs(x));
@@ -1510,6 +1548,8 @@ function renderDetail() {
     </div>
     ${posHtml}
     <canvas id="cv"></canvas>
+    <div class="row" style="margin-top:8px"><button class="seg" id="btnTV" aria-pressed="${S.tv}">${S.tv ? 'Tutup TradingView' : 'TradingView (grafik penuh)'}</button></div>
+    ${S.tv ? TV.panel(k, S.tvs, 'D') : ''}
   </div>
   ${rekomendasiHtml(k, v, p4)}
   ${p4Html}
@@ -1535,6 +1575,7 @@ function renderDetail() {
   </div>
   <div class="card"><h3>Mengapa skornya ${v.score.toFixed(0)}?</h3>${comps}</div>`;
   requestAnimationFrame(() => gambar(v, pos ? null : lv, pos));
+  TV.pasangSemua(el);
 }
 function gambar(v, lv, pos) {
   const cv = $('#cv'); if (!cv) return;
@@ -2055,7 +2096,7 @@ function izinTerpilih(sel) { return Array.from(document.querySelectorAll(sel)).f
 
 /* ---------- event ---------- */
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-del],[data-add],[data-tutup],[data-jhapus],[data-range],[data-beli],.mini[data-k],[data-usimpan],[data-upaket],[data-ureset],[data-utoggle],[data-uhapus],[data-rdhapus],[data-rdpindah],[data-ts],[data-jb],tr[data-k]'); if (!t) return;
+  const t = ev.target.closest('#btnTV,[data-tvs],[data-del],[data-add],[data-tutup],[data-jhapus],[data-range],[data-beli],.mini[data-k],[data-usimpan],[data-upaket],[data-ureset],[data-utoggle],[data-uhapus],[data-rdhapus],[data-rdpindah],[data-ts],[data-jb],tr[data-k]'); if (!t) return;
   if (t.dataset.beli) {
     const k = t.dataset.beli, d = $('#jrForm'), v = S.views[k]; d.open = true; $('#jrKode').value = k;
     if (!$('#jrIdr').value && v && v.ok && S.kurs) $('#jrIdr').value = Math.round(v.price * S.kurs);
@@ -2075,6 +2116,8 @@ document.addEventListener('click', async ev => {
   if (t.dataset.tutup) return tutupPos(t.dataset.tutup);
   if (t.dataset.jhapus) { if (!confirm('Hapus catatan ini dari jurnal?')) return; try { await api('jr_hapus', {id: t.dataset.jhapus}); await muat(); } catch (e) { alert(e.message); } return; }
   if (t.dataset.range) { S.range = Number(t.dataset.range); renderDetail(); return; }
+  if (t.id === 'btnTV') { S.tv = !S.tv; renderDetail(); return; }
+  if (t.dataset.tvs) { S.tvs = t.dataset.tvs; renderDetail(); return; }
   if (t.dataset.k && !ev.target.closest('button')) { S.sel = t.dataset.k; renderWatch(); renderMini(); renderDetail(); const d = $('#detail'); if (d && !d.hidden) d.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 });
 document.addEventListener('change', ev => {

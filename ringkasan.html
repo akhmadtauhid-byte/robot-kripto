@@ -66,6 +66,11 @@ button{font:inherit;cursor:pointer}
 @keyframes masuk{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .item{animation:masuk .35s ease both}
 @media (prefers-reduced-motion:reduce){.item{animation:none}.tick div{animation:none}}
+.ber{margin:8px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:12.5px;color:var(--ink2)}.ber ul{margin:4px 0 4px 16px;padding:0}.ber.bad{border-color:#ff7b7b88;background:#ff7b7b14}.ber.warn{border-color:#d4af3788;background:#d4af3714}.ber.ok{border-color:#5fd18a66}.ber .note{display:block;margin-top:3px}
+.liveflag{margin:6px 0 0;font-size:12.5px;font-weight:600}.liveflag.warn{color:#e8c25a}.liveflag.bad{color:#ff7b7b}
+.hp.kedip{animation:kdp .6s ease}@keyframes kdp{from{background:#d4af3733}to{background:transparent}}
+.gt{margin:10px 0 2px}.gtb{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.gtb .seg{border:1px solid var(--line);background:transparent;color:var(--ink2);border-radius:999px;padding:4px 11px;font-size:12px;text-decoration:none;cursor:pointer}.gtb .seg.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1405;border-color:var(--gold);font-weight:700}
+.gtc{width:100%;height:260px;display:block;touch-action:pan-y;border:1px solid var(--line);border-radius:10px;background:#0d0b07}.gtt{min-height:18px;margin-top:4px;font-size:12px}
 .kosong{color:var(--muted);text-align:center;padding:22px 0;font-size:14px}
 .wa{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;background:#25d366;color:#052e16;font-weight:700;font-size:15px;border:0;width:100%}
 .note{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.25);color:var(--gold2);font-size:12.5px;line-height:1.45}
@@ -135,7 +140,7 @@ details.card[open] summary::after{content:'\2212'}
       <div><button class="link" id="bMuat">Muat ulang</button> · <button class="link" id="bSandi">Ubah sandi</button> · <button class="link" id="bKeluar">Keluar</button></div>
     </div>
     <div class="mkt" id="pasar" hidden></div>
-    <div class="fresh" id="fresh"></div>
+    <div class="fresh" id="fresh"><span id="freshIn"></span><span id="liveChip" class="chip" hidden></span></div>
     <div class="tick" id="tick" hidden></div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-t="beli">Layak beli<b id="nBeli">0</b></button>
@@ -173,6 +178,12 @@ details.card[open] summary::after{content:'\2212'}
         <p><b>Layak beli</b>: lolos semua syarat ketat robot (tren, skor, likuiditas, risiko koin, rasio untung-rugi minimal 1,5, ruang risiko). <b>Pantau</b>: belum semua syarat terpenuhi atau belum waktunya masuk; daftar "belum terpenuhi" menjelaskan alasannya. <b>Hindari</b>: tren atau risikonya buruk.</p>
         <h4>Jangan kejar di atas, stop, target</h4>
         <p><b>Jangan kejar di atas</b> adalah harga tertinggi yang masih wajar untuk membeli; di atasnya, tunggu koreksi. <b>Stop</b> adalah harga keluar bila salah arah. <b>Target 1 dan 2</b> adalah harga acuan mengambil untung. Semua hanya acuan, bukan perintah.</p>
+        <h4>Harga realtime</h4>
+        <p>Label "● Live" berarti harga di kartu bergerak langsung dari bursa Binance. Penilaian (layak, tunggu, hindari) tetap dihitung dari data harian yang diperbarui tiap 15 menit, jadi putusan tidak berubah dari detik ke detik. Untuk koin "Layak beli", ada peringatan bila harga live sudah di atas batas "jangan kejar" atau menyentuh stop. Bila koneksi realtime gagal, tampilan memakai data server dan label menyatakannya.</p>
+        <h4>Agen berita</h4>
+        <p>Bila aktif, kartu koin yang layak atau hampir layak dapat kotak "Agen berita": ringkasan berita risiko terbaru (peretasan, delisting, token unlock, dan sejenisnya) hasil pencarian web oleh AI. Kotak ini hanya peringatan tambahan. AI bisa keliru atau melewatkan berita, jadi periksa sumbernya, dan ia tidak mengubah putusan beli.</p>
+        <h4>Grafik trading (candle)</h4>
+        <p>Tekan "Grafik trading" pada kartu koin untuk membuka grafik candle harian atau 4 jam (sekitar 120 candle) lengkap dengan volume, garis SMA20 dan SMA50, serta garis batas "jangan kejar", stop, dan target untuk koin yang layak beli. Sentuh grafik untuk melihat harga buka, tertinggi, terendah, dan tutup. Saat label "● Live" aktif, candle harian terakhir ikut bergerak. Tombol TradingView membuka grafik koin yang sama di TradingView. Harga di grafik dari bursa global dalam Rupiah dan bisa sedikit berbeda dari harga di Ajaib.</p>
         <h4>Membaca grafik kecil</h4>
         <p>Garis emas adalah harga penutupan harian ±30 hari terakhir (titik terakhir = harga sekarang). Untuk koin "Layak beli", garis putus-putus menandai batas "jangan kejar", stop, dan Target 1. Sentuh atau arahkan kursor ke grafik untuk melihat harga tiap hari. Grafik membantu melihat apakah harga sedang naik, turun, atau mendatar; bukan prediksi.</p>
         <h4>Filter</h4>
@@ -217,6 +228,51 @@ details.card[open] summary::after{content:'\2212'}
 </div>
 
 <script>
+/* Harga realtime dari aliran WebSocket publik Binance (hanya untuk tampilan; penilaian tetap memakai data server).
+   Status: 'mati' | 'menyambung' | 'live' | 'tidak tersedia'. Gagal 4x beruntun -> berhenti dan tampilan memakai data server. */
+const LIVE = {
+  ws: null, kode: [], gagal: 0, buf: {}, timer: 0, st: 'mati', stop: true, cb: null, onStatus: null, last: {},
+  mulai(kode, cb) {
+    this.cb = cb; this.stop = false; this.gagal = 0;
+    this.kode = [...new Set(kode)].filter(k => /^[A-Z0-9]{2,10}$/.test(k)).slice(0, 100);
+    this._buka();
+  },
+  _status(s) { if (this.st !== s) { this.st = s; if (this.onStatus) this.onStatus(s); } },
+  _buka() {
+    if (this.stop || !this.kode.length || typeof WebSocket === 'undefined') { this._status('mati'); return; }
+    this._tutup();
+    const url = 'wss://data-stream.binance.vision/stream?streams=' + this.kode.map(k => k.toLowerCase() + 'usdt@miniTicker').join('/');
+    let ws, dapat = false;
+    try { ws = new WebSocket(url); } catch (e) { this._gagalKoneksi(); return; }
+    this.ws = ws; this._status('menyambung');
+    const tmo = setTimeout(() => { if (!dapat) { try { ws.close(); } catch (e) {} } }, 10000);
+    ws.onmessage = ev => {
+      try {
+        const d = JSON.parse(ev.data).data;
+        if (d && typeof d.s === 'string' && +d.c > 0) {
+          if (!dapat) { dapat = true; this.gagal = 0; this._status('live'); }
+          const k = d.s.replace(/USDT$/, ''); this.last[k] = this.buf[k] = {p: +d.c, o: +d.o}; this._jadwal();
+        }
+      } catch (e) {}
+    };
+    ws.onclose = () => { clearTimeout(tmo); if (this.ws === ws) { this.ws = null; if (!this.stop) this._gagalKoneksi(); } };
+    ws.onerror = () => {};
+  },
+  _gagalKoneksi() {
+    this.gagal++;
+    if (this.gagal >= 4) { this._status('tidak tersedia'); return; }
+    this._status('menyambung'); setTimeout(() => { if (!this.stop && !this.ws) this._buka(); }, window.__liveCepat ? 20 : Math.min(30000, 2000 * this.gagal * this.gagal));
+  },
+  _jadwal() { if (this.timer) return; this.timer = setTimeout(() => { this.timer = 0; const b = this.buf; this.buf = {}; if (this.cb) this.cb(b); }, 1000); },
+  _tutup() { if (this.ws) { const w = this.ws; this.ws = null; try { w.onclose = null; w.close(); } catch (e) {} } },
+  henti() { this.stop = true; this._tutup(); this._status('mati'); }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) LIVE._tutup();
+  else if (!LIVE.stop && LIVE.kode.length && LIVE.st !== 'tidak tersedia') { LIVE.gagal = 0; LIVE._buka(); }
+});
+const liveTeks = s => ({live: '● Live', menyambung: 'Menyambung…', 'tidak tersedia': 'Realtime tidak tersedia, data dari server', mati: ''}[s] || '');
+
 const API_URL = "https://script.google.com/macros/s/AKfycbykc3pPZ89jDdaQBw5lz5hyOT9YLDr0JZI4exyFkxuPwOPs4YK-nuzg36CvT23Uy2pt/exec";
 const WA = '628811466979'; // nomor WhatsApp admin (format 62...)
 const KUNCI = 'ringkasan_kripto_token';
@@ -295,7 +351,7 @@ $('#bKeluar').onclick = () => keluarLokal('');
 /* ---------- ringkasan ---------- */
 async function muat() {
   $('#eIsi').textContent = '';
-  try { data = await api('ringkasan'); tampil('isi'); render(); muatTg(); }
+  try { data = await api('ringkasan'); tampil('isi'); render(); muatTg(); LIVE.mulai(data.baris.map(b => b.k), () => terapkanLive()); }
   catch (e) { if (!$('#vMasuk').hidden || !$('#vGanti').hidden) return; $('#eIsi').textContent = e.message; }
 }
 function kelompok(r) {
@@ -317,6 +373,64 @@ function spark(b) {
   return `<div class="spk" data-sp="${esc(b.k)}"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Grafik harga 30 hari ${esc(b.k)}, ${naik ? 'naik' : 'turun'}">${garis}<polyline points="${pts}" fill="none" stroke="${warna}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${X(sp.length - 1).toFixed(1)}" cy="${Y(sp[sp.length - 1]).toFixed(1)}" r="3" fill="${warna}"/></svg><div class="tipx"></div>
     <div class="lg"><span>30 hari: ${pct(sp[sp.length - 1] / sp[0] - 1)}</span>${r ? '<span style="color:#d4af37">- - batas kejar</span><span style="color:#ff7b7b">- - stop</span><span style="color:#5fd18a">- - target 1</span>' : ''}</div></div>`;
 }
+let gt = {k: null, tf: '1d'}; const gtCache = {};
+const gtSma = (c, n) => c.map((_, i) => i < n - 1 ? null : c.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+function gtBlok(b) {
+  if (gt.k !== b.k) return '';
+  return `<div class="gt"><div class="gtb"><button class="seg${gt.tf === '1d' ? ' on' : ''}" data-tf="1d">Harian</button><button class="seg${gt.tf === '4h' ? ' on' : ''}" data-tf="4h">4 jam</button><a class="seg" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=BINANCE%3A${esc(b.k)}USDT">TradingView ↗</a></div><canvas class="gtc" data-k="${esc(b.k)}"></canvas><div class="gtt note">Memuat grafik…</div><div class="note">Candle bursa global (USDT) dikonversi ke Rupiah dengan kurs saat ini. Garis emas = SMA20, biru = SMA50. Sentuh grafik untuk melihat harga.</div></div>`;
+}
+async function gtMuat() {
+  if (!gt.k) return;
+  const kunci = gt.k + '|' + gt.tf, tt = () => document.querySelector('.gtt');
+  if (!gtCache[kunci]) {
+    try { gtCache[kunci] = await api('rk_grafik', {k: gt.k, tf: gt.tf}); }
+    catch (e) { if (tt()) tt().textContent = e.message; return; }
+  }
+  if (gt.k + '|' + gt.tf !== kunci) return;
+  if (!gtCache[kunci].ok) { if (tt()) tt().textContent = gtCache[kunci].err; delete gtCache[kunci]; return; }
+  gtGambar();
+}
+let gtPos = null;
+function gtGambar(kursor) {
+  const r = gtCache[gt.k + '|' + gt.tf], cv = document.querySelector('.gtc'); if (!r || !cv) return;
+  const d = r.d, kurs = r.kurs || 0, n = d.c.length, from = Math.max(0, n - 120), cnt = n - from, row = data && data.baris.find(x => x.k === gt.k);
+  const l = LIVE.last[gt.k], o = d.o.slice(), h = d.h.slice(), lo_ = d.l.slice(), c = d.c.slice();
+  if (l && gt.tf === '1d') { c[n - 1] = l.p; h[n - 1] = Math.max(h[n - 1], l.p); lo_[n - 1] = Math.min(lo_[n - 1], l.p); }
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 6, R = 64, T = 8, B = 18, ph = (H - T - B) * 0.8, vh = (H - T - B) * 0.17, vy0 = H - B - vh, rc = row && row.rencana;
+  const s20 = gtSma(c, 20), s50 = gtSma(c, 50);
+  let lo = Infinity, hi = -Infinity, vmax = 0;
+  for (let i = from; i < n; i++) { lo = Math.min(lo, lo_[i]); hi = Math.max(hi, h[i]); vmax = Math.max(vmax, d.v[i]); }
+  const lv = rc ? [['Maks', rc.maks / kurs, '#d4af37'], ['Stop', rc.stop / kurs, '#ff7b7b'], ['T1', rc.t1 / kurs, '#5fd18a'], ['T2', rc.t2 / kurs, '#5fd18a']] : [];
+  lv.forEach(a => { if (a[1] > 0) { lo = Math.min(lo, a[1]); hi = Math.max(hi, a[1]); } });
+  const pad = (hi - lo) * 0.05 || hi * 0.01; lo -= pad; hi += pad;
+  const cw = (W - L - R) / cnt, x = i => L + (i - from + 0.5) * cw, y = p => T + (hi - p) / (hi - lo) * ph;
+  g.font = '10.5px system-ui'; g.textBaseline = 'middle'; g.lineWidth = 1;
+  for (let t = 0; t <= 4; t++) { const p = lo + (hi - lo) * t / 4, yy = y(p); g.strokeStyle = '#2a2417'; g.beginPath(); g.moveTo(L, yy); g.lineTo(W - R, yy); g.stroke(); g.fillStyle = '#a1957a'; g.textAlign = 'left'; g.fillText(kurs ? rp(p * kurs) : p.toPrecision(4), W - R + 3, yy); }
+  for (let i = from; i < n; i++) {
+    const up = c[i] >= o[i], col = up ? '#5fd18a' : '#ff7b7b';
+    g.fillStyle = col; g.globalAlpha = 0.3; const vv = d.v[i] / (vmax || 1) * vh; g.fillRect(x(i) - cw * 0.35, vy0 + vh - vv, cw * 0.7, vv); g.globalAlpha = 1;
+    g.strokeStyle = col; g.beginPath(); g.moveTo(x(i), y(h[i])); g.lineTo(x(i), y(lo_[i])); g.stroke();
+    const y1 = y(o[i]), y2 = y(c[i]); g.fillRect(x(i) - Math.max(cw * 0.35, 0.7), Math.min(y1, y2), Math.max(cw * 0.7, 1.4), Math.max(Math.abs(y2 - y1), 1));
+  }
+  const garis = (arr, col) => { g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath(); let st = false; for (let i = from; i < n; i++) { if (arr[i] == null) continue; if (!st) { g.moveTo(x(i), y(arr[i])); st = true; } else g.lineTo(x(i), y(arr[i])); } g.stroke(); g.lineWidth = 1; };
+  garis(s20, '#f6e08a'); garis(s50, '#6fa8ff');
+  lv.forEach(a => { if (!(a[1] > 0) || a[1] < lo || a[1] > hi) return; g.strokeStyle = a[2]; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(L, y(a[1])); g.lineTo(W - R, y(a[1])); g.stroke(); g.setLineDash([]); g.fillStyle = a[2]; g.textAlign = 'left'; g.fillText(a[0], L + 3, y(a[1]) - 6); });
+  g.fillStyle = '#d4af37'; g.textAlign = 'left'; g.fillRect(W - R, y(c[n - 1]) - 7, R - 2, 14); g.fillStyle = '#1a1405'; g.fillText(kurs ? rp(c[n - 1] * kurs) : c[n - 1].toPrecision(4), W - R + 3, y(c[n - 1]));
+  g.fillStyle = '#a1957a'; g.textAlign = 'center';
+  for (let t = 0; t <= 3; t++) { const i = from + Math.round((cnt - 1) * t / 3), dt = new Date(d.t[i]); g.fillText(dt.getDate() + '/' + (dt.getMonth() + 1) + (gt.tf === '4h' ? ' ' + dt.getHours() + 'h' : ''), Math.min(Math.max(x(i), 20), W - R - 10), H - 7); }
+  if (kursor != null) { const i = Math.max(from, Math.min(n - 1, from + Math.floor((kursor - L) / cw))); g.strokeStyle = '#d4af3777'; g.beginPath(); g.moveTo(x(i), T); g.lineTo(x(i), H - B); g.stroke();
+    const dt = new Date(d.t[i]), f = v => kurs ? rp(v * kurs) : v.toPrecision(4); document.querySelector('.gtt').textContent = dt.getDate() + '/' + (dt.getMonth() + 1) + (gt.tf === '4h' ? ' ' + dt.getHours() + ':00' : '') + ' · B ' + f(o[i]) + ' · T ' + f(h[i]) + ' · R ' + f(lo_[i]) + ' · P ' + f(c[i]); }
+  else document.querySelector('.gtt').textContent = (gt.tf === '1d' ? 'Harian' : '4 jam') + ' · ' + cnt + ' candle' + (l && gt.tf === '1d' ? ' · candle terakhir mengikuti harga live' : '');
+}
+function berBlok(b) {
+  const g = b.ber; if (!g) return '';
+  const k = {tinggi: 'bad', sedang: 'warn', rendah: 'ok'}[g.r] || '';
+  if (g.r === 'tidak ada info') return '<div class="ber"><b>Agen berita:</b> tidak menemukan berita relevan (AI, bisa terlewat).</div>';
+  return `<div class="ber ${k}"><b>Agen berita: risiko ${esc(g.r)}.</b> ${esc(g.s)}${g.f && g.f.length ? '<ul>' + g.f.map(f => `<li>${esc(f.j)}${f.s ? ' <span class="note" style="display:inline">(' + esc(f.s) + (f.d ? ', ' + esc(f.d) : '') + ')</span>' : ''}</li>`).join('') + '</ul>' : ''}${g.r === 'tinggi' && /^LAYAK/.test(b.aksi) ? '<div class="cat">Perhatian: ada berita berisiko tinggi. Periksa sumbernya sebelum membeli.</div>' : ''}<span class="note">Dibuat AI dari pencarian web dan bisa keliru. Periksa sumbernya. Ini bukan saran beli atau jual.</span></div>`;
+}
 function kartu(b) {
   const r = b.rencana, chip = b.pan ? ' <span class="chip">pantauan robot</span>' : b.ramai ? ' <span class="chip">ramai</span>' : b.baru ? (b.aj ? ' <span class="chip">naik · Ajaib</span>' : ' <span class="chip warn">naik · cek Ajaib</span>') : '';
   const lv = r ? `<div class="lv"><div class="m">Jangan kejar di atas<b>${rp(r.maks)}</b></div><div class="s">Stop (${pct(r.stopPct)})<b>${rp(r.stop)}</b></div><div class="t">Target 1 / 2<b>${fx(r.t1)} / ${fx(r.t2)}</b></div></div>`
@@ -324,14 +438,15 @@ function kartu(b) {
     + `<button class="btnhit" data-hit="${esc(b.k)}">Hitung jumlah koin</button>`
     : `${b.aksi === 'HINDARI' ? '<div class="cat">Jangan beli.</div>' : ''}${b.kurang.length ? `<div class="dekat"><span class="tg${b.kurang.length <= 2 ? ' dkt' : ''}">Tinggal ${b.kurang.length} syarat</span> ${b.kurang.map(x => esc(x.toLowerCase())).join('; ')}.</div>` : ''}`;
   return `<div class="item"><div class="row1"><div><span class="kode">${esc(b.k)}</span>${chip}<span class="badge ${esc(b.acls)}">${esc(b.aksi)}</span></div>
-    <div class="harga">${rp(b.harga)}<div style="margin-top:3px"><span class="pill ${b.chg24 >= 0 ? 'up' : 'dn'}">24j ${pct(b.chg24)}</span><span class="pill ${b.chg7 >= 0 ? 'up' : 'dn'}">7h ${pct(b.chg7)}</span></div></div></div>
+    <div class="harga"><span class="hp" data-k="${esc(b.k)}">${rp(b.harga)}</span><div style="margin-top:3px"><span class="pill d24 ${b.chg24 >= 0 ? 'up' : 'dn'}" data-k="${esc(b.k)}">24j ${pct(b.chg24)}</span><span class="pill ${b.chg7 >= 0 ? 'up' : 'dn'}">7h ${pct(b.chg7)}</span></div></div></div>
     ${/BELI/.test(b.vd) && !b.aksi.startsWith('LAYAK') ? '<p class="note" style="margin:4px 0">Skor teknikal bagus, tetapi putusan akhir juga menilai likuiditas, risiko koin, dan pasar BTC.</p>' : ''}
+    <button class="btnhit" data-gt="${esc(b.k)}" style="margin:6px 0 4px">${gt.k === b.k ? 'Tutup grafik' : 'Grafik trading'}</button>
     <div class="meta">Teknikal saja: ${esc(b.vd.toLowerCase())} · skor ${b.skor} · potensi ${esc(b.potensi)} · risiko ${esc(b.risiko)}${b.setup.length ? ' · pemicu: ' + b.setup.map(esc).join(', ') : ''}</div>
-    ${spark(b)}${b.alasan && b.alasan.length ? `<ul class="why">${(b.aksi.startsWith('LAYAK') ? b.alasan : b.alasan.slice(0, 2)).map(x => '<li>' + esc(x) + '</li>').join('')}</ul>` : ''}${lv}<div class="meta">${b.lulus} dari ${b.total} pemeriksaan terpenuhi.</div></div>`;
+    ${spark(b)}${berBlok(b)}${gtBlok(b)}${r ? `<div class="liveflag" data-k="${esc(b.k)}"></div>` : ''}${b.alasan && b.alasan.length ? `<ul class="why">${(b.aksi.startsWith('LAYAK') ? b.alasan : b.alasan.slice(0, 2)).map(x => '<li>' + esc(x) + '</li>').join('')}</ul>` : ''}${lv}<div class="meta">${b.lulus} dari ${b.total} pemeriksaan terpenuhi.</div></div>`;
 }
 const saring = b => band === 'semua' || (band === 'aj' && b.aj) || (band === 'naik' && b.baru) || (band === 'besar' && !b.baru && !b.pan && !b.ramai) || (band === 'ramai' && b.ramai) || (band === 'pan' && b.pan);
 function extras(r) {
-  const mnt = r.upd ? Math.max(0, Math.round((Date.now() - new Date(r.upd)) / 60000)) : null, f = $('#fresh');
+  const mnt = r.upd ? Math.max(0, Math.round((Date.now() - new Date(r.upd)) / 60000)) : null, f = $('#freshIn');
   f.innerHTML = mnt == null ? '' : `<span class="chip${mnt > 60 ? ' warn' : ''}">Data ${mnt < 1 ? 'baru saja' : mnt + ' menit lalu'}</span>${mnt > 60 ? '<span>Data agak lama; tekan Muat ulang.</span>' : ''}`;
   const t = $('#tick'), top = r.baris.filter(b => b.chg24 != null).sort((a, b) => Math.abs(b.chg24) - Math.abs(a.chg24)).slice(0, 8);
   if (top.length) { const h = top.map(b => `<span>${esc(b.k)} <b class="${b.chg24 >= 0 ? 'u' : 'd'}">${pct(b.chg24)}</b></span>`).join(''); t.hidden = false; t.innerHTML = `<div>${h}${h}</div>`; } else t.hidden = true;
@@ -349,6 +464,25 @@ function extras(r) {
   }
   k.hidden = !h; k.innerHTML = h;
 }
+function terapkanLive() {
+  if (!data) return;
+  if (gt.k && gtCache[gt.k + '|' + gt.tf]) gtGambar(gtPos);
+  const kurs = data.kurs || 0;
+  data.baris.forEach(b => {
+    const l = LIVE.last[b.k]; if (!l || !kurs) return;
+    const hp = document.querySelector(`.hp[data-k="${b.k}"]`), pl = document.querySelector(`.d24[data-k="${b.k}"]`), fl = document.querySelector(`.liveflag[data-k="${b.k}"]`);
+    const rpNow = l.p * kurs;
+    if (hp) { const t = rp(rpNow); if (hp.textContent !== t) { hp.textContent = t; hp.classList.remove('kedip'); void hp.offsetWidth; hp.classList.add('kedip'); } }
+    if (pl && l.o > 0) { const c = l.p / l.o - 1; pl.textContent = '24j ' + pct(c); pl.className = 'pill d24 ' + (c >= 0 ? 'up' : 'dn'); }
+    if (fl && b.rencana) {
+      const r = b.rencana;
+      if (rpNow <= r.stop) { fl.className = 'liveflag bad'; fl.textContent = 'Harga live sudah menyentuh stop. Rencana beli ini tidak berlaku.'; }
+      else if (rpNow > r.maks) { fl.className = 'liveflag warn'; fl.textContent = 'Harga live sudah di atas batas "jangan kejar". Jangan beli di harga ini.'; }
+      else { fl.className = 'liveflag'; fl.textContent = ''; }
+    }
+  });
+}
+LIVE.onStatus = s => { const c = $('#liveChip'); c.hidden = !liveTeks(s); c.textContent = liveTeks(s); c.className = 'chip' + (s === 'live' ? '' : ' warn'); };
 function render() {
   const r = data; if (!r) return; user = user || {};
   $('#uNama').textContent = r.nama || '';
@@ -360,10 +494,17 @@ function render() {
   $('#tabInfo').textContent = info[tab];
   const a = g[tab].filter(saring);
   $('#daftar').innerHTML = a.length ? a.map(kartu).join('') : `<div class="kosong">${tab === 'beli' ? 'Saat ini tidak ada koin yang memenuhi semua syarat beli. Menunggu juga keputusan yang sah.' : 'Kosong.'}</div>`;
-  extras(r);
+  extras(r); setTimeout(terapkanLive, 0);
   $('#stamp').textContent = 'Diperbarui ' + (r.upd ? new Date(r.upd).toLocaleString('id-ID') : '–') + '. Data tersimpan sementara ±15 menit.';
   harga = r.harga || harga; if (r.infoBayar != null) infoBayar = r.infoBayar; gambarHarga();
 }
+$('#daftar').addEventListener('click', e => {
+  const tb = e.target.closest('[data-gt]'), tf = e.target.closest('[data-tf]'); if (!tb && !tf) return;
+  if (tb) { gt.k = gt.k === tb.dataset.gt ? null : tb.dataset.gt; } else gt.tf = tf.dataset.tf;
+  render(); gtMuat();
+});
+$('#daftar').addEventListener('pointermove', e => { const cv = e.target.closest('.gtc'); if (cv) { gtPos = e.clientX - cv.getBoundingClientRect().left; gtGambar(gtPos); } });
+$('#daftar').addEventListener('pointerleave', () => { gtPos = null; if (gt.k) gtGambar(); }, true);
 $('#bands').addEventListener('click', e => { const b = e.target.closest('.band'); if (!b) return; band = b.dataset.b; render(); });
 $('#daftar').addEventListener('pointermove', e => {
   const sv = e.target.closest('.spk svg'); if (!sv) return; const box = sv.parentElement, k = box.dataset.sp, row = data && data.baris.find(x => x.k === k); if (!row || !row.sp) return;

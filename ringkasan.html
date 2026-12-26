@@ -104,6 +104,27 @@ details.card[open] summary::after{content:'\2212'}
 .ck2 input{width:auto;margin:0}
 .btnhit{margin-top:8px;padding:7px 12px;border:1px solid var(--gold3);border-radius:999px;background:rgba(212,175,55,.1);color:var(--gold2);font-size:12.5px;font-weight:600}
 [hidden]{display:none!important}
+
+.alur5{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding:2px 0 4px;scrollbar-width:none}
+.alur5::-webkit-scrollbar{display:none}
+.alur5 button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 7px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink2);font-size:13px;white-space:nowrap}
+.alur5 button i,.no{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1303;font-size:12px;font-weight:700}
+.mulai{border-color:var(--gold)}
+.mulai h3{margin:0;font-size:16px;color:var(--gold2)}
+.mulai ol{margin:8px 0;padding-left:22px}.mulai li{margin:4px 0}
+.contoh{position:relative;border:1px dashed var(--gold);border-radius:12px;padding:12px;margin:10px 0;background:rgba(0,0,0,.25)}
+.contoh .cap{position:absolute;top:-9px;left:12px;background:var(--card);padding:0 8px;font-size:11px;letter-spacing:1.5px;color:var(--gold2)}
+.contoh .r{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.contoh .r .no{flex:0 0 22px}
+.contoh .r span.t{flex:1;color:var(--ink2)}
+.cbox{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.cbox div{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--muted)}.cbox div b{display:block;color:var(--ink);font-size:13.5px}
+.pd h4{margin:14px 0 4px;color:var(--gold2)}
+.pd .ringkas{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0 4px}
+.pd .ringkas p{margin:5px 0}
+dl.kamus{margin:6px 0 0}dl.kamus dt{font-weight:600;margin-top:9px;color:var(--ink)}dl.kamus dd{margin:2px 0 0;color:var(--ink2);font-size:13.5px}
+.tutup{float:right}
+.loncat{scroll-margin-top:10px}
 </style>
 </head>
 <body>
@@ -139,10 +160,40 @@ details.card[open] summary::after{content:'\2212'}
       <div><span id="uNama" style="font-weight:600"></span> <span class="chip" id="uMasa"></span></div>
       <div><button class="link" id="bMuat">Muat ulang</button> · <button class="link" id="bSandi">Ubah sandi</button> · <button class="link" id="bKeluar">Keluar</button></div>
     </div>
+    <div class="alur5" id="alur5" role="navigation" aria-label="Alur membaca">
+      <button data-go="pasar"><i>1</i>Cek pasar</button>
+      <button data-go="tabs"><i>2</i>Pilih daftar</button>
+      <button data-go="daftar"><i>3</i>Baca kartu</button>
+      <button data-go="kal"><i>4</i>Hitung ukuran</button>
+      <button data-go="tgCard"><i>5</i>Pasang alarm</button>
+      <button data-go="panduan"><i>?</i>Panduan</button>
+    </div>
+    <div class="card mulai" id="mulaiBox" hidden>
+      <button class="link tutup" id="mulaiTutup">Sembunyikan</button>
+      <h3>Mulai dari sini</h3>
+      <p class="sub" style="margin:4px 0 6px">Halaman ini membantu Anda memilih koin dan menentukan batas rugi serta target. Robot tidak mengirim order; jual-beli Anda lakukan sendiri di Ajaib. Ikuti urutan 1 sampai 5 pada tombol di atas:</p>
+      <ol>
+        <li><b>Cek pasar</b>: pita berwarna di atas menunjukkan BTC kuat atau lemah. Bila lemah, wajar kalau tidak ada yang layak beli.</li>
+        <li><b>Pilih daftar</b>: <b>Layak beli</b> (lolos semua syarat), <b>Pantau</b> (belum waktunya), <b>Hindari</b> (jangan).</li>
+        <li><b>Baca kartu koin</b>: lihat contoh di bawah.</li>
+        <li><b>Hitung ukuran</b>: kalkulator menentukan berapa koin yang dibeli sesuai modal dan batas rugi Anda.</li>
+        <li><b>Pasang alarm</b>: sambungkan Telegram supaya dikabari saat ada perubahan.</li>
+      </ol>
+      <div class="contoh"><span class="cap">CONTOH KARTU</span>
+        <div><b style="font-size:17px;color:var(--gold2)">KOIN</b> <span class="badge good">LAYAK BELI</span></div>
+        <div class="cbox"><div>Jangan kejar di atas<b>Rp 1.050</b></div><div>Stop (batas rugi)<b>Rp 940</b></div><div>Target 1<b>Rp 1.200</b></div></div>
+        <div class="r"><span class="no">1</span><span class="t"><b>Putusan</b> ada di sebelah nama koin. Hanya "Layak beli" yang lolos semua syarat.</span></div>
+        <div class="r"><span class="no">2</span><span class="t"><b>Jangan kejar di atas</b>: bila harga sudah di atas angka ini, tunggu turun. Jangan membeli.</span></div>
+        <div class="r"><span class="no">3</span><span class="t"><b>Stop</b>: bila harga menyentuhnya, keluar sesuai rencana agar rugi tidak membesar.</span></div>
+        <div class="r"><span class="no">4</span><span class="t"><b>Target</b>: harga acuan mengambil untung. Angka di contoh ini hanya ilustrasi.</span></div>
+        <div class="r"><span class="no">5</span><span class="t"><b>Cek harga di Ajaib</b> sebelum order. Harga di sini bisa sedikit berbeda.</span></div>
+      </div>
+      <button class="link" data-go="panduan">Buka panduan lengkap dan istilah</button>
+    </div>
     <div class="mkt" id="pasar" hidden></div>
     <div class="fresh" id="fresh"><span id="freshIn"></span><span id="liveChip" class="chip" hidden></span></div>
     <div class="tick" id="tick" hidden></div>
-    <div class="tabs" id="tabs">
+    <div class="tabs loncat" id="tabs">
       <button class="tab on" data-t="beli">Layak beli<b id="nBeli">0</b></button>
       <button class="tab" data-t="tunggu">Pantau<b id="nTunggu">0</b></button>
       <button class="tab" data-t="hindar">Hindari<b id="nHindar">0</b></button>
@@ -152,7 +203,7 @@ details.card[open] summary::after{content:'\2212'}
     <div class="card" id="daftar"></div>
     <div class="card rapor" id="rapor" hidden></div>
 
-    <div class="card kal" id="kal">
+    <div class="card kal loncat" id="kal">
       <b>Kalkulator: beli berapa koin?</b>
       <p class="sub" style="margin:4px 0 10px">Masukkan modal dan batas risiko Anda. Aplikasi menghitung jumlah koin agar rugi maksimum (bila stop kena) tetap terkendali. Belum termasuk biaya transaksi.</p>
       <div class="g2">
@@ -171,13 +222,20 @@ details.card[open] summary::after{content:'\2212'}
       <div id="tgAksi"></div>
     </div>
 
-    <details class="card" id="panduan">
-      <summary>Cara membaca ringkasan ini</summary>
+    <details class="card loncat" id="panduan">
+      <summary>Panduan membaca dan istilah</summary>
       <div class="pd">
+        <div class="ringkas">
+          <p><b>Ringkasnya:</b></p>
+          <p>1. Lihat pita pasar. 2. Buka daftar <b>Layak beli</b>. 3. Pada kartu, perhatikan <b>Jangan kejar</b>, <b>Stop</b>, dan <b>Target</b>. 4. Hitung ukuran beli di kalkulator. 5. Cek harga di Ajaib, baru order sendiri.</p>
+          <p>Bila daftar Layak beli kosong, <b>menunggu</b> adalah keputusan yang benar.</p>
+        </div>
+
+        <h4>Cara membaca kartu koin</h4>
+        <p>Baca dari atas: <b>kode koin</b> dan <b>putusannya</b>, lalu harga, lalu tiga kotak: <b>Jangan kejar di atas</b>, <b>Stop</b>, dan <b>Target</b>. Di bawahnya ada alasan putusan dan daftar syarat yang belum terpenuhi. Ketuk "Grafik trading" untuk melihat posisinya pada grafik.</p>
+
         <h4>Layak beli, pantau, hindari</h4>
         <p><b>Layak beli</b>: lolos semua syarat ketat robot (tren, skor, likuiditas, risiko koin, rasio untung-rugi minimal 1,5, ruang risiko). <b>Pantau</b>: belum semua syarat terpenuhi atau belum waktunya masuk; daftar "belum terpenuhi" menjelaskan alasannya. <b>Hindari</b>: tren atau risikonya buruk.</p>
-        <h4>Jangan kejar di atas, stop, target</h4>
-        <p><b>Jangan kejar di atas</b> adalah harga tertinggi yang masih wajar untuk membeli; di atasnya, tunggu koreksi. <b>Stop</b> adalah harga keluar bila salah arah. <b>Target 1 dan 2</b> adalah harga acuan mengambil untung. Semua hanya acuan, bukan perintah.</p>
         <h4>Harga realtime</h4>
         <p>Label "● Live" berarti harga di kartu bergerak langsung dari bursa Binance. Penilaian (layak, tunggu, hindari) tetap dihitung dari data harian yang diperbarui tiap 15 menit, jadi putusan tidak berubah dari detik ke detik. Untuk koin "Layak beli", ada peringatan bila harga live sudah di atas batas "jangan kejar" atau menyentuh stop. Bila koneksi realtime gagal, tampilan memakai data server dan label menyatakannya.</p>
         <h4>Agen berita</h4>
@@ -198,6 +256,21 @@ details.card[open] summary::after{content:'\2212'}
         <p>Koin berlabel "naik · Ajaib" ditemukan sedang naik dan ada di daftar Ajaib robot. "naik · cek Ajaib" berarti ditemukan di bursa global dan belum tentu tersedia di Ajaib; cek dulu.</p>
         <h4>Data</h4>
         <p>Berbasis harga bursa global yang dikonversi ke Rupiah dengan kurs USDT/IDR, diperbarui sekitar tiap 15 menit. Harga di Ajaib bisa berbeda dan selisihnya bisa signifikan untuk koin sepi. Selalu cek harga di Ajaib sebelum order.</p>
+
+        <h4>Istilah</h4>
+        <dl class="kamus">
+          <dt>Stop (stop loss)</dt><dd>Harga batas rugi. Bila harga menyentuhnya, rencananya keluar agar rugi tidak membesar.</dd>
+          <dt>Target 1 dan Target 2</dt><dd>Harga acuan mengambil untung sebagian demi sebagian.</dd>
+          <dt>Jangan kejar di atas</dt><dd>Harga tertinggi yang masih wajar untuk membeli. Di atasnya untung tersisa kecil sedangkan risiko tetap, jadi lebih baik menunggu.</dd>
+          <dt>R:R (rasio untung-rugi)</dt><dd>R:R 2 berarti bila stop kena Anda rugi 1 bagian, bila target tercapai untung 2 bagian. Robot mewajibkan minimal 1,5.</dd>
+          <dt>Skor</dt><dd>Angka gabungan tren, momentum, dan volume. Makin tinggi makin condong naik, tetapi putusan akhir tetap mengikuti semua syarat.</dd>
+          <dt>Likuiditas</dt><dd>Seberapa ramai koin diperdagangkan. Koin sepi sulit dibeli atau dijual pada harga yang diinginkan.</dd>
+          <dt>Spread (selisih harga)</dt><dd>Beda harga beli dan jual di aplikasi. Ini biaya tersembunyi yang memakan untung, terutama pada koin sepi.</dd>
+          <dt>Fee dan pajak</dt><dd>Biaya tiap transaksi di Ajaib. Hitung dulu supaya untung bersih tidak meleset.</dd>
+          <dt>Kurs USDT/IDR</dt><dd>Harga bersumber dari bursa global dalam dolar, lalu dikalikan kurs. Hasilnya mendekati, tetapi bisa berbeda dari angka di Ajaib.</dd>
+          <dt>Uji historis (backtest)</dt><dd>Menguji aturan pada data masa lalu. Gambaran kasar saja, bukan janji hasil.</dd>
+          <dt>Uang dingin</dt><dd>Uang yang tidak dibutuhkan dalam waktu dekat. Hanya itu yang layak dipakai untuk kripto.</dd>
+        </dl>
         <p style="color:var(--muted)">Alat bantu edukasi dari aturan indikator, bukan ajakan membeli atau menjual dan bukan jaminan hasil. Kripto sangat fluktuatif; modal bisa berkurang banyak.</p>
       </div>
     </details>
@@ -608,6 +681,19 @@ $('#daftar').addEventListener('click', e => {
 try { const k = JSON.parse(localStorage.getItem(KAL) || 'null'); if (k) { if (k.m) $('#kModal').value = k.m; if (k.r) $('#kRisk').value = k.r; } } catch (e) {}
 
 if (token) muat();
+
+/* ---------- alur 5 langkah + kotak Mulai dari sini ---------- */
+function mulaiTampil() { let t = false; try { t = localStorage.getItem('rk_mulai_pel') === '1'; } catch (e) {} const b = $('#mulaiBox'); if (b) b.hidden = t; }
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) {
+    let el = document.getElementById(g.dataset.go);
+    if (!el || el.hidden) el = document.getElementById('panduan');
+    if (el.tagName === 'DETAILS') el.open = true;
+    el.scrollIntoView({behavior: 'smooth', block: 'start'}); return;
+  }
+  if (e.target.id === 'mulaiTutup') { try { localStorage.setItem('rk_mulai_pel', '1'); } catch (x) {} mulaiTampil(); }
+});
+mulaiTampil();
 </script>
 </body>
 </html>

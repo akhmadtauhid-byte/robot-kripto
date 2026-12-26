@@ -144,6 +144,7 @@ body.ro #appView > *:not(#userBar):not(#ringkasCard) { display: none !important;
     <h3>Portofolio &amp; rekomendasi (koin yang Anda miliki di atas)</h3>
     <p class="note" style="margin-top:0">Tiap koin menampilkan modal beli, nilai sekarang, untung/rugi bersih fee, dan <b>keputusan</b> robot: TAHAN, WASPADA, PERTIMBANGKAN JUAL, AMBIL UNTUNG, JUAL (STOP), atau BOLEH BELI. Arahkan kursor/tekan lama pada keputusan untuk melihat alasannya. Klik baris untuk grafik dan rencana.</p>
     <div class="tblwrap"><table id="wl"></table></div>
+    <div class="note" id="wlTak" style="margin-top:6px"></div>
   </div>
 
   <div class="card" id="miniCard" hidden>
@@ -291,6 +292,12 @@ body.ro #appView > *:not(#userBar):not(#ringkasCard) { display: none !important;
       <textarea id="ajDaftar" rows="5" style="width:100%" placeholder="BARD MY ARIA DODO ..."></textarea>
       <div class="row" style="align-items:center"><button id="ajSimpan">Simpan daftar</button><span class="note" id="ajMsg" role="status"></span></div>
     </details>
+    <details style="margin-top:10px" id="admTidakAj">
+      <summary><b>Koin yang tidak ada di Ajaib</b> <span class="note" id="tkInfo"></span></summary>
+      <p class="note" style="margin-top:8px">Koin di daftar ini disembunyikan dari pemindai, Ringkasan pelanggan, penemu koin naik, dan alarm Telegram (kecuali bila sedang Anda pegang di jurnal). Cara cepat: buka koinnya lalu tekan "Tandai: tidak ada di Ajaib", atau tekan "Bukan di Ajaib" di tabel pemindai. Di sini Anda bisa menempel atau menghapus banyak kode sekaligus, dipisah spasi atau koma. Menghapus kode dari kotak lalu menyimpan akan menampilkan koin itu lagi. BTC tidak bisa dimasukkan.</p>
+      <textarea id="tkDaftar" rows="3" style="width:100%" placeholder="ACE ..."></textarea>
+      <div class="row" style="align-items:center"><button id="tkSimpan">Simpan daftar</button><span class="note" id="tkMsg" role="status"></span></div>
+    </details>
     <details style="margin-top:10px" id="admPaket">
       <summary><b>Harga &amp; info pembayaran Paket Ringkasan</b></summary>
       <div class="row" style="margin-top:8px">
@@ -316,7 +323,7 @@ body.ro #appView > *:not(#userBar):not(#ringkasCard) { display: none !important;
 <script>
 "use strict";
 /* ===== PENGATURAN: isi dengan URL Web App Apps Script Anda (berakhiran /exec) ===== */
-const API_URL = "https://script.google.com/macros/s/AKfycbykc3pPZ89jDdaQBw5lz5hyOT9YLDr0JZI4exyFkxuPwOPs4YK-nuzg36CvT23Uy2pt/exec";
+const API_URL = "GANTI_DENGAN_URL_WEB_APP_KRIPTO";
 /* ================================================================================ */
 /* ===================== MESIN ANALISA (dipakai server & halaman web) ===================== */
 const ENG = (function () {
@@ -1260,7 +1267,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const {fx, fi, pct} = ENG;
-const S = {data: null, views: {}, ps: null, sel: null, range: 120, sma200: false, cfg: {}, jr: [], kurs: 0, kursRef: 0, prem: {}, scan: null, tok: '', user: null, mode: 'login', adm: null, tv: false, tvs: 'binance'};
+const S = {data: null, views: {}, ps: null, sel: null, range: 120, sma200: false, cfg: {}, jr: [], kurs: 0, kursRef: 0, prem: {}, scan: null, tok: '', user: null, mode: 'login', adm: null, tv: false, tvs: 'binance', tidakAj: [], tampilTak: false};
 const IZIN_NAMA = {watchlist: 'Kelola watchlist', pindai: 'Pemindai', jurnal: 'Jurnal & posisi', pengaturan: 'Pengaturan', notif: 'Notifikasi Telegram', admin: 'Admin', ringkasan: 'Ringkasan simpulan'};
 const rp = x => x == null || isNaN(x) ? '–' : (Math.abs(x) >= 1000 ? fi(x) : fx(x));
 const rpTanda = x => (x >= 0 ? '+' : '-') + 'Rp ' + rp(Math.abs(x));
@@ -1300,7 +1307,7 @@ function tampilAuth(mode, err) {
   ['#inPass', '#inPass2', '#inLama'].forEach(i => { $(i).value = ''; });
 }
 function keluar(pesan) {
-  S.tok = ''; S.user = null; S.data = null; S.scan = null; S.autoScan = false; S.rapSinyal = null; document.body.classList.remove('ro'); S.views = {}; S.sel = null;
+  S.tok = ''; S.user = null; S.data = null; S.scan = null; S.autoScan = false; S.rapSinyal = null; document.body.classList.remove('ro'); S.views = {}; S.sel = null; S.tidakAj = []; S.tampilTak = false;
   try { localStorage.removeItem('rk_tok'); } catch (e) {}
   tampilAuth('login', pesan || '');
 }
@@ -1337,7 +1344,7 @@ async function muat(diam) {
       if (!diam) setMsg('', true);
       await muatRingkas(); if (!diam) kunci(false); return;
     }
-    S.data = j; S.cfg = j.cfg; S.jr = j.jurnal || []; S.kurs = j.kurs || 0; S.kursRef = j.kursRef || 0; S.prem = j.prem || {}; S.user = j.user;
+    S.data = j; S.cfg = j.cfg; S.jr = j.jurnal || []; S.kurs = j.kurs || 0; S.kursRef = j.kursRef || 0; S.prem = j.prem || {}; S.user = j.user; S.tidakAj = j.tidakAj || [];
     $('#authCard').hidden = true; $('#appView').hidden = false;
     terapkanIzin();
     hitungSemua();
@@ -1382,9 +1389,11 @@ function aturAuto() {
 function pendek(k) { const v = S.views[k]; return v && v.ok ? ENG.view4(v.d4, Date.now(), v, cfgMesin()) : null; }
 function hari() { const d = new Date(Date.now() + 7 * 3600000); return d.toISOString().slice(0, 10); }
 function dimiliki() { const o = {}; S.jr.filter(r => r.status === 'OPEN').forEach(r => { (o[r.kode] = o[r.kode] || []).push(r); }); return o; }
+function tidakAjSet() { const o = {}; (S.tidakAj || []).forEach(k => { o[k] = 1; }); return o; }
+function tersembunyiTak() { const mil = dimiliki(), tak = tidakAjSet(); return Object.keys(S.views).filter(k => S.views[k].ok && S.views[k].wl && !mil[k] && tak[k]); }
 function urutan() {
-  const mil = dimiliki();
-  return Object.keys(S.views).filter(k => S.views[k].ok && (S.views[k].wl || mil[k])).sort((a, b) => (mil[b] ? 1 : 0) - (mil[a] ? 1 : 0) || S.views[b].score - S.views[a].score);
+  const mil = dimiliki(), tak = S.tampilTak ? {} : tidakAjSet();
+  return Object.keys(S.views).filter(k => S.views[k].ok && (S.views[k].wl || mil[k]) && (mil[k] || !tak[k])).sort((a, b) => (mil[b] ? 1 : 0) - (mil[a] ? 1 : 0) || S.views[b].score - S.views[a].score);
 }
 function posisiKoin(k, v) {
   const rows = dimiliki()[k]; if (!rows || !v || !v.ok) return null;
@@ -1468,7 +1477,7 @@ function renderWatch() {
     const v = S.views[k], kd = ENG.kandidat(v, cfg, S.ps), r = ringkasKoin(k, mil[k], v, kd);
     if (r.ada) { tM += r.modal; tN += r.nilai; }
     const aksi = (jr ? `<button class="seg primary" data-beli="${k}" title="Catat pembelian ${k}">+ Beli</button> ` : '') + (!r.ada && bisa('watchlist') ? `<button class="seg danger" data-del="${k}" title="Hapus dari watchlist">Hapus</button>` : '');
-    h += `<tr data-k="${k}" tabindex="0" class="${k === S.sel ? 'sel' : ''}"><td><b>${k}</b></td><td class="num"><b data-lp="${k}" data-u="rp">${S.kurs ? rp(v.price * S.kurs) : '–'}</b></td>
+    h += `<tr data-k="${k}" tabindex="0" class="${k === S.sel ? 'sel' : ''}"><td><b>${k}</b>${tidakAjSet()[k] ? ' <span class="chip" title="Ditandai admin: koin ini tidak tersedia di Ajaib">tidak ada di Ajaib</span>' : ''}</td><td class="num"><b data-lp="${k}" data-u="rp">${S.kurs ? rp(v.price * S.kurs) : '–'}</b></td>
       <td class="num ${v.chg24 >= 0 ? 'good' : 'bad'}" data-lc="${k}">${pct(v.chg24)}</td><td class="num ${v.chg7 >= 0 ? 'good' : 'bad'}">${pct(v.chg7)}</td>
       <td>${meter(v.score)}${v.score.toFixed(0)}</td><td><span class="badge ${v.vd.cls}">${v.vd.ic} ${v.vd.t}</span></td><td>${(p4 => p4 && p4.ok ? `<span class="badge ${p4.cls}" title="${esc(p4.ket)}">${p4.sinyal}</span>` : '<span class="note">–</span>')(pendek(k))}</td>` +
       (jr ? (r.ada ? `<td class="num">${fi(r.modal)}</td><td class="num">${fi(r.nilai)}</td><td class="num ${r.laba >= 0 ? 'good' : 'bad'}"><b>${rpTanda(r.laba)}</b><div class="note ${r.laba >= 0 ? 'good' : 'bad'}">${pct(r.pc)}</div></td>` : '<td class="num note">–</td><td class="num note">–</td><td class="num note">–</td>') : '') +
@@ -1476,7 +1485,10 @@ function renderWatch() {
   });
   if (jr && tM > 0) h += `<tr><td colspan="7"><b>Total semua posisi</b></td><td class="num"><b>${fi(tM)}</b></td><td class="num"><b>${fi(tN)}</b></td><td class="num ${tN - tM >= 0 ? 'good' : 'bad'}"><b>${rpTanda(tN - tM)}</b><div class="note">${pct(tN / tM - 1)}</div></td><td colspan="2"></td></tr>`;
   S.data.gagal.forEach(k => { h += `<tr><td><b>${esc(k)}</b></td><td colspan="${nCol - 1}" class="bad">Data gagal diambil atau kurang dari 40 hari.</td></tr>`; });
-  tbl.innerHTML = h; liveSegarkan();
+  tbl.innerHTML = h;
+  const sem = tersembunyiTak();
+  $('#wlTak').innerHTML = S.tampilTak ? (sem.length ? 'Menampilkan koin yang ditandai tidak ada di Ajaib. <button class="seg" data-taktog="0">Sembunyikan lagi</button>' : '') : (sem.length ? esc(sem.join(', ')) + ' disembunyikan karena ditandai tidak ada di Ajaib. <button class="seg" data-taktog="1">Tampilkan</button>' : '');
+  liveSegarkan();
 }
 function rekomendasiHtml(k, v, p4) {
   const cfg = cfgMesin(), open = S.jr.filter(r => r.status === 'OPEN');
@@ -1548,7 +1560,7 @@ function renderDetail() {
     </div>
     ${posHtml}
     <canvas id="cv"></canvas>
-    <div class="row" style="margin-top:8px"><button class="seg" id="btnTV" aria-pressed="${S.tv}">${S.tv ? 'Tutup TradingView' : 'TradingView (grafik penuh)'}</button></div>
+    <div class="row" style="margin-top:8px"><button class="seg" id="btnTV" aria-pressed="${S.tv}">${S.tv ? 'Tutup TradingView' : 'TradingView (grafik penuh)'}</button>${bisa('admin') && k !== 'BTC' ? (tidakAjSet()[k] ? ` <button class="seg" data-tak="${esc(k)}" data-takmode="lepas">Tandai: ada di Ajaib</button>` : ` <button class="seg" data-tak="${esc(k)}" data-takmode="tandai" title="Koin ini tidak ada di Ajaib: sembunyikan dari pemindai, Ringkasan, dan alarm">Tandai: tidak ada di Ajaib</button>`) : ''}</div>
     ${S.tv ? TV.panel(k, S.tvs, 'D') : ''}
   </div>
   ${rekomendasiHtml(k, v, p4)}
@@ -1675,7 +1687,7 @@ function renderScan() {
       <td style="white-space:normal;min-width:130px">${(r.st || []).map(i => `<span class="chip">${esc(ENG.SETUP_NAMA[i] || i)}</span>`).join('') || '<span class="note">–</span>'}</td><td class="${r.rk === 'RENDAH' ? 'good' : r.rk === 'SEDANG' ? 'warn' : 'bad'}">${esc(r.rk || '–')}</td>
       <td class="num note">${r.lk ? 'Rp ' + (r.lk[1] >= 1e9 ? (r.lk[1] / 1e9).toFixed(1).replace('.', ',') + ' M' : (r.lk[1] / 1e6).toFixed(1).replace('.', ',') + ' jt') : '–'}</td>
       <td style="white-space:normal;min-width:200px">${r.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</td>
-      <td>${ada ? '<span class="note">dipantau</span>' : bisa('watchlist') ? `<button class="seg" data-add="${esc(r.k)}">Pantau</button>` : ''}</td></tr>`;
+      <td>${ada ? '<span class="note">dipantau</span>' : bisa('watchlist') ? `<button class="seg" data-add="${esc(r.k)}">Pantau</button>` : ''}${bisa('admin') && r.k !== 'BTC' ? ` <button class="seg" data-tak="${esc(r.k)}" data-takmode="tandai" title="Koin ini tidak ada di Ajaib: sembunyikan dari pemindai, Ringkasan, dan alarm">Bukan di Ajaib</button>` : ''}</td></tr>`;
   });
   el.innerHTML = h + '</table>'; renderPulse(); animMulai(); liveSegarkan();
 }
@@ -2083,6 +2095,7 @@ function renderAdmin() {
   });
   $('#admTbl').innerHTML = h;
   if (a.paket && !document.activeElement.closest('#admPaket')) { $('#hg3').value = a.paket.harga.h3; $('#hg7').value = a.paket.harga.h7; $('#hg30').value = a.paket.harga.h30; $('#hgInfo').value = a.paket.info; }
+  if (a.tidakAj) { $('#tkInfo').textContent = '(' + a.tidakAj.length + ' kode)'; if (!document.activeElement.closest('#admTidakAj')) $('#tkDaftar').value = a.tidakAj.join(' '); }
   if (a.ajaib) { $('#ajInfo').textContent = '(' + a.ajaib.jumlah + ' kode, ' + (a.ajaib.kustom ? 'diubah admin' : 'bawaan') + ')'; if (!document.activeElement.closest('#admAjaib')) $('#ajDaftar').value = a.ajaib.daftar; }
 }
 function tampilSandi(judul, username, sandi) {
@@ -2096,7 +2109,7 @@ function izinTerpilih(sel) { return Array.from(document.querySelectorAll(sel)).f
 
 /* ---------- event ---------- */
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('#btnTV,[data-tvs],[data-del],[data-add],[data-tutup],[data-jhapus],[data-range],[data-beli],.mini[data-k],[data-usimpan],[data-upaket],[data-ureset],[data-utoggle],[data-uhapus],[data-rdhapus],[data-rdpindah],[data-ts],[data-jb],tr[data-k]'); if (!t) return;
+  const t = ev.target.closest('#btnTV,[data-tak],[data-taktog],[data-tvs],[data-del],[data-add],[data-tutup],[data-jhapus],[data-range],[data-beli],.mini[data-k],[data-usimpan],[data-upaket],[data-ureset],[data-utoggle],[data-uhapus],[data-rdhapus],[data-rdpindah],[data-ts],[data-jb],tr[data-k]'); if (!t) return;
   if (t.dataset.beli) {
     const k = t.dataset.beli, d = $('#jrForm'), v = S.views[k]; d.open = true; $('#jrKode').value = k;
     if (!$('#jrIdr').value && v && v.ok && S.kurs) $('#jrIdr').value = Math.round(v.price * S.kurs);
@@ -2112,10 +2125,29 @@ document.addEventListener('click', async ev => {
   if (t.dataset.rdhapus) { try { await api('radar_hapus', {k: t.dataset.rdhapus}); await muat(true); } catch (e) { $('#rdMsg').textContent = e.message; } return; }
   if (t.dataset.rdpindah) { try { await api('radar_pindah', {k: t.dataset.rdpindah}); S.sel = t.dataset.rdpindah; await muat(true); $('#rdMsg').textContent = t.dataset.rdpindah + ' dipindah ke watchlist.'; } catch (e) { $('#rdMsg').textContent = e.message; } return; }
   if (t.dataset.del) { if (!confirm('Hapus ' + t.dataset.del + ' dari watchlist?')) return; try { await api('hapus', {k: t.dataset.del}); await muat(); } catch (e) { setMsg(e.message, true); } return; }
-  if (t.dataset.add) { try { await api('tambah', {k: t.dataset.add}); await muat(); S.sel = t.dataset.add; renderAll(); } catch (e) { $('#scanMsg').textContent = e.message; } return; }
+  if (t.dataset.add) {
+    const kode = t.dataset.add, cell = t.parentElement; t.disabled = true; t.textContent = 'Menambah…';
+    try { await api('tambah', {k: kode}); await muat(); S.sel = kode; renderAll(); $('#scanMsg').textContent = kode + ' masuk watchlist.'; }
+    catch (e) { $('#scanMsg').textContent = e.message; if (cell && cell.isConnected) { cell.innerHTML = '<span class="note bad" style="white-space:normal;display:block;min-width:160px">Gagal: ' + esc(e.message) + '</span>'; } }
+    return;
+  }
   if (t.dataset.tutup) return tutupPos(t.dataset.tutup);
   if (t.dataset.jhapus) { if (!confirm('Hapus catatan ini dari jurnal?')) return; try { await api('jr_hapus', {id: t.dataset.jhapus}); await muat(); } catch (e) { alert(e.message); } return; }
   if (t.dataset.range) { S.range = Number(t.dataset.range); renderDetail(); return; }
+  if (t.dataset.taktog != null && t.dataset.taktog !== '') { S.tampilTak = t.dataset.taktog === '1'; if (!S.sel || !S.views[S.sel]) S.sel = urutan()[0] || null; renderWatch(); renderDetail(); renderMini(); return; }
+  if (t.dataset.tak) {
+    const k = t.dataset.tak, lepas = t.dataset.takmode === 'lepas';
+    try {
+      const j = await api('adm_tidak_aj', lepas ? {kode: k, lepas: 1} : {kode: k, tandai: 1});
+      S.tidakAj = j.daftar || []; if (S.adm) S.adm.tidakAj = S.tidakAj;
+      if (!lepas && S.scan) S.scan.baris = S.scan.baris.filter(r => r.k !== k);
+      if (!S.sel || !S.views[S.sel] || !urutan().includes(S.sel)) S.sel = urutan()[0] || null;
+      renderAll(); if (S.adm) renderAdmin();
+      setMsg(lepas ? k + ' ditandai ada di Ajaib; tampil lagi di pemindai dan Ringkasan.' : k + ' ditandai tidak ada di Ajaib; disembunyikan dari pemindai, Ringkasan, dan alarm.', false);
+      if (lepas && bisa('pindai')) pindai(false);
+    } catch (e) { alert(e.message); }
+    return;
+  }
   if (t.id === 'btnTV') { S.tv = !S.tv; renderDetail(); return; }
   if (t.dataset.tvs) { S.tvs = t.dataset.tvs; renderDetail(); return; }
   if (t.dataset.k && !ev.target.closest('button')) { S.sel = t.dataset.k; renderWatch(); renderMini(); renderDetail(); const d = $('#detail'); if (d && !d.hidden) d.scrollIntoView({behavior: 'smooth', block: 'start'}); }
@@ -2148,6 +2180,7 @@ $('#admBuat').onclick = () => {
 };
 $('#hgSimpan').onclick = async () => { try { const j = await api('adm_harga', {h3: $('#hg3').value, h7: $('#hg7').value, h30: $('#hg30').value, info: $('#hgInfo').value}); S.adm.paket = j.paket; $('#hgMsg').textContent = 'Harga tersimpan.'; } catch (e) { $('#hgMsg').textContent = e.message; } };
 $('#ajSimpan').onclick = async () => { try { const j = await api('adm_ajaib', {daftar: $('#ajDaftar').value}); S.adm.ajaib = j; $('#ajInfo').textContent = '(' + j.jumlah + ' kode, ' + (j.kustom ? 'diubah admin' : 'bawaan') + ')'; $('#ajDaftar').value = j.daftar; $('#ajMsg').textContent = 'Tersimpan: ' + j.jumlah + ' kode.'; } catch (e) { $('#ajMsg').textContent = e.message; } };
+$('#tkSimpan').onclick = async () => { try { const j = await api('adm_tidak_aj', {daftar: $('#tkDaftar').value}); S.tidakAj = j.daftar || []; if (S.adm) S.adm.tidakAj = S.tidakAj; $('#tkInfo').textContent = '(' + j.jumlah + ' kode)'; $('#tkDaftar').value = S.tidakAj.join(' '); $('#tkMsg').textContent = 'Tersimpan: ' + j.jumlah + ' kode.'; if (!S.sel || !S.views[S.sel] || !urutan().includes(S.sel)) S.sel = urutan()[0] || null; renderAll(); if (bisa('pindai')) pindai(false); } catch (e) { $('#tkMsg').textContent = e.message; } };
 $('#btnRingkas').onclick = () => muatRingkas();
 $('#admBotSimpan').onclick = () => admAksi('adm_bot', {token: $('#admBotTok').value}, () => { $('#admBotTok').value = ''; $('#admBotMsg').textContent = 'Bot tersimpan.'; muat(); });
 $('#admBotHapus').onclick = () => { if (confirm('Lepas bot Telegram? Semua alert berhenti.')) admAksi('adm_bot', {token: ''}, () => { $('#admBotMsg').textContent = 'Bot dilepas.'; muat(); }); };
